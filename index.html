@@ -55,7 +55,7 @@
         .loading-text { font-size: 18px; font-weight: bold; color: #0056b3; }
     </style>
 
-    <!-- 네이버 지도 API -->
+    <!-- 네이버 지도 API (발급받으신 클라이언트 ID 적용 완료) -->
     <script type="text/javascript" src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpClientId=ajcemgf3vn"></script>
     
     <!-- CSV 파싱 라이브러리 -->
@@ -98,35 +98,48 @@
         var map = new naver.maps.Map('map-area', mapOptions);
         var markers = []; 
 
-        // 2. 페이지가 로드되자마자 같은 폴더의 CSV 파일을 자동으로 읽어오기
+        // 2. CSV 파일 자동 읽어오기 및 마커 생성
         window.onload = function() {
-            // download: true 옵션을 켜면 URL이나 로컬 경로의 파일을 직접 읽어옵니다.
             Papa.parse('data.csv', {
-    download: true,
-    header: true,
-    encoding: "EUC-KR", // 💡 여기가 핵심! 공공데이터 한글 깨짐을 막아줍니다.
-    complete: function(results) {
-        var data = results.data;
-        // 데이터가 잘 들어왔는지 확인용 (F12 개발자 도구에서 볼 수 있음)
-        console.log("데이터 불러오기 성공! 총 데이터 수:", data.length);
-        
-        // (이 아래에는 마커를 찍는 기존 코드가 그대로 있으면 됩니다)
-        // ...
-    },
-    error: function(err) {
-        // 에러가 났을 때 진짜 이유를 알려주도록 메시지 변경
-        alert("데이터 파일을 불러오거나 읽는 데 실패했습니다. F12를 눌러 콘솔을 확인하세요.");
-        console.log("PapaParse 에러 상세:", err);
-    }
-});
+                download: true,
+                header: true,
+                encoding: "EUC-KR", // 한글 깨짐 방지
+                complete: function(results) {
+                    var data = results.data;
+                    console.log("데이터 불러오기 성공! 총 데이터 수:", data.length);
+                    
+                    // 지도에 마커(핀)를 찍는 코드 복구 완료!
+                    for (var i = 0; i < data.length; i++) {
+                        var row = data[i];
+                        var lat = parseFloat(row['위도']);
+                        var lng = parseFloat(row['경도']);
 
+                        // 위도와 경도 숫자가 정상적으로 있는 경우에만 핀을 찍음
+                        if (!isNaN(lat) && !isNaN(lng)) {
+                            var marker = new naver.maps.Marker({
+                                position: new naver.maps.LatLng(lat, lng),
+                                map: map
+                            });
+                            markers.push(marker);
+
+                            // 마커 클릭 시 사이드바 열기 이벤트 추가
+                            (function(marker, rowData) {
+                                naver.maps.Event.addListener(marker, 'click', function(e) {
+                                    openInfoSidebar(rowData);
+                                });
+                            })(marker, row);
+                        }
+                    }
+                    
                     // 완료 시 로딩 화면 끄기
                     document.getElementById('loading').style.display = 'none';
                     console.log("총 " + markers.length + "개의 도서관 로드 완료!");
                 },
                 error: function(err) {
+                    // 에러 발생 시 처리
                     document.getElementById('loading').style.display = 'none';
                     alert("데이터를 불러오지 못했습니다. 'data.csv' 파일이 같은 폴더에 있는지 확인해주세요.");
+                    console.log("PapaParse 에러 상세:", err);
                 }
             });
         };
