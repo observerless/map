@@ -101,7 +101,7 @@
         // 2. 페이지가 로드되자마자 같은 폴더의 CSV 파일을 자동으로 읽어오기
         window.onload = function() {
             // download: true 옵션을 켜면 URL이나 로컬 경로의 파일을 직접 읽어옵니다.
-            Papa.parse('전국도서관표준데이터.csv', {
+            Papa.parse('data.csv', {
                 download: true,
                 header: true,
                 skipEmptyLines: true,
@@ -135,7 +135,7 @@
                 },
                 error: function(err) {
                     document.getElementById('loading').style.display = 'none';
-                    alert("데이터를 불러오지 못했습니다. '전국도서관표준데이터.csv' 파일이 같은 폴더에 있는지 확인해주세요.");
+                    alert("데이터를 불러오지 못했습니다. 'data.csv' 파일이 같은 폴더에 있는지 확인해주세요.");
                 }
             });
         };
