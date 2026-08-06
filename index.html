@@ -102,32 +102,23 @@
         window.onload = function() {
             // download: true 옵션을 켜면 URL이나 로컬 경로의 파일을 직접 읽어옵니다.
             Papa.parse('data.csv', {
-                download: true,
-                header: true,
-                skipEmptyLines: true,
-                encoding: "EUC-KR", // 한글 깨짐 방지
-                complete: function(results) {
-                    var data = results.data;
-                    
-                    data.forEach(function(row) {
-                        var lat = parseFloat(row['위도']);
-                        var lng = parseFloat(row['경도']);
-
-                        if (lat && lng) {
-                            var marker = new naver.maps.Marker({
-                                position: new naver.maps.LatLng(lat, lng),
-                                map: map,
-                                title: row['도서관명']
-                            });
-
-                            naver.maps.Event.addListener(marker, 'click', function() {
-                                openInfoSidebar(row);
-                                map.panTo(new naver.maps.LatLng(lat, lng));
-                            });
-
-                            markers.push(marker);
-                        }
-                    });
+    download: true,
+    header: true,
+    encoding: "EUC-KR", // 💡 여기가 핵심! 공공데이터 한글 깨짐을 막아줍니다.
+    complete: function(results) {
+        var data = results.data;
+        // 데이터가 잘 들어왔는지 확인용 (F12 개발자 도구에서 볼 수 있음)
+        console.log("데이터 불러오기 성공! 총 데이터 수:", data.length);
+        
+        // (이 아래에는 마커를 찍는 기존 코드가 그대로 있으면 됩니다)
+        // ...
+    },
+    error: function(err) {
+        // 에러가 났을 때 진짜 이유를 알려주도록 메시지 변경
+        alert("데이터 파일을 불러오거나 읽는 데 실패했습니다. F12를 눌러 콘솔을 확인하세요.");
+        console.log("PapaParse 에러 상세:", err);
+    }
+});
 
                     // 완료 시 로딩 화면 끄기
                     document.getElementById('loading').style.display = 'none';
