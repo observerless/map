@@ -18,8 +18,9 @@
 
         .menu-btn {
             position: absolute; left: 20px; font-size: 24px; color: #0056b3; 
-            cursor: pointer; padding: 5px; user-select: none;
+            cursor: pointer; padding: 5px; user-select: none; transition: transform 0.2s;
         }
+        .menu-btn:hover { transform: scale(1.1); }
         .title { font-weight: bold; font-size: 22px; color: #0056b3; letter-spacing: -0.5px; }
 
         /* 범례 (Legend) 스타일 */
@@ -32,16 +33,18 @@
         .legend-item:last-child { margin-bottom: 0; }
         .legend-color { width: 14px; height: 14px; border-radius: 50%; margin-right: 8px; border: 2px solid white; box-shadow: 0 0 3px rgba(0,0,0,0.3); }
 
-        /* 지역 선택 메뉴 */
+        /* 💡 수정됨: 지역 선택 메뉴 (왼쪽에서 나오는 사이드바 형태) */
         .region-menu {
-            position: absolute; top: 60px; left: 0; width: 300px; /* 글씨가 길어져서 넓이 확장 */
-            background-color: #ffffff; box-shadow: 2px 5px 10px rgba(0,0,0,0.15); z-index: 950;
-            max-height: 0; overflow-y: hidden; transition: max-height 0.3s ease-in-out;
-            border-bottom-right-radius: 10px; display: flex; flex-direction: column;
+            position: absolute; top: 60px; left: 0; width: 320px; height: calc(100% - 60px);
+            background-color: #ffffff; box-shadow: 3px 0 10px rgba(0,0,0,0.15); z-index: 950;
+            transform: translateX(-100%); /* 왼쪽 밖으로 숨겨둠 */
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            overflow-y: auto; display: flex; flex-direction: column;
+            border-right: 1px solid #e9ecef;
         }
-        .region-menu.show { max-height: 75vh; overflow-y: auto; }
+        .region-menu.show { transform: translateX(0); } /* 스르륵 등장 */
         
-        .top-item { padding: 12px 20px; font-size: 15px; font-weight: bold; color: #0056b3; cursor: pointer; border-bottom: 2px solid #e9ecef; }
+        .top-item { padding: 15px 20px; font-size: 15px; font-weight: bold; color: #0056b3; cursor: pointer; border-bottom: 2px solid #e9ecef; }
         .top-item:hover { background-color: #f1f5f9; }
 
         .sido-group { border-bottom: 1px solid #f1f1f1; }
@@ -57,10 +60,10 @@
 
         /* 카운트 숫자 스타일 */
         .count-text { font-size: 12px; color: #888; font-weight: normal; }
-        .count-public { color: #8e44ad; font-weight: bold; } /* 보라색 */
-        .count-small { color: #27ae60; font-weight: bold; } /* 초록색 */
+        .count-public { color: #8e44ad; font-weight: bold; } 
+        .count-small { color: #27ae60; font-weight: bold; } 
 
-        /* 사이드바 */
+        /* 사이드바 (도서관 상세정보) */
         .sidebar {
             position: absolute; top: 60px; height: calc(100% - 60px); width: 350px;
             background-color: #ffffff; box-shadow: 2px 0 10px rgba(0,0,0,0.15);
@@ -110,14 +113,15 @@
         <div class="title">📚 전국 도서관 맵</div>
     </header>
 
-    <!-- 마커 색상 안내 범례 -->
     <div class="legend-box">
         <div class="legend-item"><div class="legend-color" style="background:#8e44ad;"></div> 공공도서관</div>
         <div class="legend-item"><div class="legend-color" style="background:#27ae60;"></div> 작은도서관</div>
     </div>
 
+    <!-- 지역 메뉴 사이드바 -->
     <div id="region-menu" class="region-menu"></div>
 
+    <!-- 상세정보 사이드바 -->
     <div id="info-sidebar" class="sidebar">
         <span class="close-btn" onclick="closeInfoSidebar()">닫기 ✕</span>
         <h2 id="lib-name">도서관 이름</h2>
@@ -139,7 +143,6 @@
         var activeMarkers = [];  
         var myLocationMarker = null; 
         
-        // 트리 구조 변경: 통계 카운트를 담을 수 있도록 객체(Object) 형태로 구성
         var regionTree = {}; 
 
         window.onload = function() {
@@ -156,16 +159,14 @@
                         var depth1 = parts[0]; 
                         var depth2 = parts[1]; 
                         
-                        // 도서관 유형 판별 (기본값은 공공으로 처리)
                         var typeStr = row['도서관유형'] || row['도서관구분'] || "";
                         var isSmall = typeStr.indexOf('작은') !== -1;
-                        var isPublic = !isSmall; // 작은도서관이 아니면 공공도서관으로 간주
+                        var isPublic = !isSmall; 
                         
                         row.depth1 = depth1;
                         row.depth2 = depth2;
                         row.isSmall = isSmall;
 
-                        // 1단계(시/도) 데이터 쌓기
                         if (depth1 && depth1.length >= 2) {
                             if (!regionTree[depth1]) {
                                 regionTree[depth1] = { publicCount: 0, smallCount: 0, sigungus: {} };
@@ -173,7 +174,6 @@
                             if (isPublic) regionTree[depth1].publicCount++;
                             if (isSmall) regionTree[depth1].smallCount++;
 
-                            // 2단계(시/군/구) 데이터 쌓기
                             if (depth2 && depth2.length >= 2) {
                                 if (!regionTree[depth1].sigungus[depth2]) {
                                     regionTree[depth1].sigungus[depth2] = { publicCount: 0, smallCount: 0 };
@@ -195,7 +195,6 @@
             });
         };
 
-        // UI 생성 시 카운트 텍스트(공공 00 작은 00) 추가
         function buildRegionMenuUI() {
             var menuDiv = document.getElementById('region-menu');
             var html = `<div class="top-item" onclick="selectRegion('내위치')">📍 내 주변 5km 보기</div>`;
@@ -250,7 +249,6 @@
             }
         }
 
-        // 고정밀 위치 추적(enableHighAccuracy) 옵션 적용 완료
         function findUserLocation() {
             if (navigator.geolocation) {
                 navigator.geolocation.getCurrentPosition(function(position) {
@@ -259,7 +257,7 @@
                 }, function(error) {
                     document.getElementById('loading').style.display = 'none';
                     selectRegion('서울특별시'); 
-                }, { timeout: 10000, enableHighAccuracy: true }); // 💡 회사/PC에서도 더 정확하게 잡도록 추가
+                }, { timeout: 10000, enableHighAccuracy: true });
             } else {
                 document.getElementById('loading').style.display = 'none';
                 selectRegion('서울특별시');
@@ -340,9 +338,8 @@
             else alert("해당 지역에 등록된 도서관 데이터가 없습니다.");
         }
 
-        // 마커 색상 분리 (보라색 vs 초록색)
         function createMarker(row, lat, lng) {
-            var markerColor = row.isSmall ? '#27ae60' : '#8e44ad'; // 작은도서관 초록색, 공공 보라색
+            var markerColor = row.isSmall ? '#27ae60' : '#8e44ad'; 
             
             var marker = new naver.maps.Marker({ 
                 position: new naver.maps.LatLng(lat, lng), 
@@ -373,13 +370,19 @@
             return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
         }
 
-        function toggleRegionMenu() { document.getElementById('region-menu').classList.toggle('show'); }
+        // 💡 수정됨: 메뉴 열기/닫기 처리 (열 때 상세정보창 닫기)
+        function toggleRegionMenu() { 
+            var menu = document.getElementById('region-menu');
+            if (!menu.classList.contains('show')) {
+                closeInfoSidebar(); // 메뉴 열 때 정보창 치워주기
+            }
+            menu.classList.toggle('show'); 
+        }
         function closeRegionMenu() { document.getElementById('region-menu').classList.remove('show'); }
 
         function openInfoSidebar(rowData) {
             document.getElementById('lib-name').innerText = rowData['도서관명'] || '이름 없음';
             
-            // 사이드바에도 도서관 유형 배지 추가
             var typeBadge = document.getElementById('lib-type');
             if(rowData.isSmall) {
                 typeBadge.innerText = "작은도서관";
@@ -403,7 +406,7 @@
             } else { linkBtn.style.display = 'none'; }
             
             document.getElementById('info-sidebar').classList.add('open');
-            closeRegionMenu();
+            closeRegionMenu(); // 정보창 열 때 메뉴 치워주기
         }
         function closeInfoSidebar() { document.getElementById('info-sidebar').classList.remove('open'); }
     </script>
