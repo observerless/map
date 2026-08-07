@@ -2,11 +2,11 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>도서관지도</title>
     <style>
         /* 기본 스타일 초기화 */
-        body, html { margin: 0; padding: 0; height: 100%; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; overflow: hidden; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; height: 100dvh; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; overflow: hidden; }
         
         /* 상단바 디자인 */
         header {
@@ -16,14 +16,19 @@
             padding: 0 20px; box-sizing: border-box; z-index: 1000;
         }
 
-        .menu-btn {
-            position: absolute; left: 15px; font-size: 20px; color: #000; 
-            cursor: pointer; user-select: none; transition: transform 0.2s;
-        }
+        .menu-btn { position: absolute; left: 15px; font-size: 20px; color: #000; cursor: pointer; user-select: none; transition: transform 0.2s; }
         .menu-btn:hover { transform: scale(1.1); }
-        .title { font-size: 15px; font-weight: bold; color: #000; letter-spacing: -0.5px; }
+        .title { font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px; cursor: pointer; }
+        
+        /* 통합 검색창 */
+        .search-box {
+            position: absolute; right: 20px; display: flex; align-items: center;
+            background: #f1f1f1; border-radius: 20px; padding: 5px 12px;
+        }
+        .search-box input { border: none; background: transparent; outline: none; width: 110px; font-size: 13px; }
+        .search-box .search-btn { cursor: pointer; font-size: 14px; margin-left: 5px; }
 
-        /* 범례 (Legend) 스타일 */
+        /* 범례 (Legend) */
         .legend-box {
             position: absolute; top: 65px; right: 15px; background: white; padding: 10px 15px;
             border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.2); z-index: 800;
@@ -33,31 +38,26 @@
         .legend-item:last-child { margin-bottom: 0; }
         .legend-color { width: 14px; height: 14px; border-radius: 50%; margin-right: 8px; border: 2px solid white; box-shadow: 0 0 3px rgba(0,0,0,0.3); }
 
-        /* 지역 선택 메뉴 (PC: 왼쪽에서 나오는 사이드바 형태) */
+        /* 지역 선택 메뉴 (PC) */
         .region-menu {
             position: absolute; top: 50px; left: 0; width: 320px; height: calc(100% - 50px);
             background-color: #ffffff; box-shadow: 3px 0 10px rgba(0,0,0,0.15); z-index: 950;
-            transform: translateX(-100%); 
-            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            border-right: 1px solid #e9ecef;
-            display: flex; flex-direction: column; overflow: hidden;
+            transform: translateX(-100%); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border-right: 1px solid #e9ecef; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;
         }
         .region-menu.show { transform: translateX(0); }
-        
-        /* 모바일 전용 드래그 핸들 (PC에선 숨김) */
         .drag-handle { display: none; }
-        
         .menu-scroll-area { height: 100%; overflow-y: auto; padding-bottom: 20px; }
 
         .top-item { padding: 15px 20px; font-size: 15px; font-weight: bold; color: #0056b3; cursor: pointer; border-bottom: 2px solid #e9ecef; }
         .top-item:hover { background-color: #f1f5f9; }
+        .top-fav { color: #e74c3c; } /* 즐겨찾기 메뉴 색상 */
 
         .sido-group { border-bottom: 1px solid #f1f1f1; }
         .sido-item { display: flex; justify-content: space-between; align-items: center; }
         .sido-name { flex: 1; padding: 12px 20px; font-size: 15px; color: #333; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
         .sido-name:hover { background-color: #f8f9fa; color: #0056b3; font-weight: bold; }
         .sido-arrow { padding: 12px 15px; cursor: pointer; color: #666; font-size: 12px; border-left: 1px solid #eee; }
-        .sido-arrow:hover { background-color: #e9ecef; }
         
         .sigungu-list { display: none; background-color: #fbfbfb; border-top: 1px dashed #eee; }
         .sigungu-item { padding: 10px 20px 10px 35px; font-size: 14px; color: #444; cursor: pointer; border-bottom: 1px dashed #f1f1f1; display: flex; justify-content: space-between; align-items: center; }
@@ -72,8 +72,7 @@
             position: absolute; top: 50px; height: calc(100% - 50px); width: 350px;
             background-color: #ffffffe8; box-shadow: 2px 0 10px rgba(0,0,0,0.15);
             transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); z-index: 900; 
-            left: 0; transform: translateX(-100%); 
-            display: flex; flex-direction: column; overflow: hidden;
+            left: 0; transform: translateX(-100%); display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;
         }
         .sidebar.open { transform: translateX(0); }
         .sidebar-scroll-area { height: 100%; overflow-y: auto; padding: 25px; box-sizing: border-box; }
@@ -85,12 +84,14 @@
         hr { border: 0; height: 1px; background: #e9ecef; margin: 15px 0; }
         .info-row { margin-bottom: 12px; font-size: 14px; color: #495057; line-height: 1.5; }
         .info-row strong { color: #212529; display: inline-block; width: 70px; }
-        .btn-link { 
-            display: inline-block; margin-top: 20px; padding: 10px 15px; width: 100%; box-sizing: border-box;
-            background-color: #dddddd3b; color: #54b7f8 !important; text-align: center; 
-            text-decoration: none; border-radius: 5px; font-weight: bold; transition: background 0.2s;
-        }
-        .btn-link:hover { background-color: #004494; }
+        
+        /* 버튼 그룹 (홈페이지 & 길찾기) */
+        .btn-group { display: flex; gap: 10px; margin-top: 20px; }
+        .btn-link { flex: 1; padding: 12px 0; font-size: 14px; box-sizing: border-box; border-radius: 8px; font-weight: bold; text-align: center; text-decoration: none; transition: background 0.2s; }
+        .btn-home { background-color: #f1f5f9; color: #0056b3; border: 1px solid #d9e2ec; }
+        .btn-home:hover { background-color: #e2e8f0; }
+        .btn-dir { background-color: #fae100; color: #333; border: 1px solid #e5c900; }
+        .btn-dir:hover { background-color: #e5c900; }
 
         /* 지도 및 로딩 */
         #map-area { position: absolute; top: 50px; left: 0; width: 100%; height: calc(100% - 50px); z-index: 1; }
@@ -103,37 +104,37 @@
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
         .loading-text { font-size: 18px; font-weight: bold; color: #0056b3; }
 
-        /* 📱 모바일 화면 (너비 600px 이하) 바텀시트 디자인 */
+        /* 📱 모바일 화면 바텀시트 디자인 */
         @media (max-width: 600px) {
-            .menu-btn { display: none; } /* 햄버거 메뉴 숨김 */
-            .close-btn { display: none; } /* X 닫기 버튼 대신 드래그 핸들 사용 */
+            header { justify-content: space-between; padding: 0 15px; }
+            .menu-btn { display: none; } 
+            .title { position: static; font-size: 15px; }
+            .search-box { position: static; right: auto; margin-left: auto; padding: 4px 10px; }
+            .search-box input { width: 90px; }
+            .close-btn { display: none; }
 
-            /* 공통 드래그 핸들 (손잡이) */
             .drag-handle {
                 display: flex; flex-direction: column; align-items: center; justify-content: center;
-                width: 100%; height: 50px; background: #fff; cursor: pointer;
-                border-bottom: 1px solid #f1f1f1;
+                width: 100%; height: 50px; background: #fff; cursor: pointer; border-bottom: 1px solid #f1f1f1;
             }
             .drag-pill { width: 40px; height: 5px; background: #ccc; border-radius: 3px; margin-bottom: 5px; }
             .drag-text { font-size: 11px; color: #888; font-weight: bold; letter-spacing: -0.5px; }
 
-            /* 지역 메뉴 (바텀시트: 50px 빼꼼 튀어나와 있음) */
             .region-menu {
-                top: auto; bottom: 0; width: 100%; height: 50vh;
-                transform: translateY(calc(100% - 50px)); /* 핸들 높이 50px만큼 빼꼼 나옴 */
+                top: auto; bottom: 0; width: 100%; height: 50dvh;
+                transform: translateY(calc(100% - 50px)); 
                 border-right: none; border-radius: 20px 20px 0 0; 
                 box-shadow: 0 -5px 25px rgba(0,0,0,0.15); 
+                padding-bottom: env(safe-area-inset-bottom);
             }
-            .region-menu.show { transform: translateY(0); } /* 스와이프 시 위로 올라옴 */
+            .region-menu.show { transform: translateY(0); } 
 
-            /* 도서관 상세 정보창 (바텀시트) */
             .sidebar {
-                top: auto; bottom: 0; width: 100%; height: 45vh; 
-                transform: translateY(100%); /* 정보창은 처음엔 완전 숨김 */
-                border-right: none; border-top: none; 
-                border-radius: 20px 20px 0 0; 
-                box-shadow: 0 -5px 25px rgba(0,0,0,0.2); 
-                z-index: 960; /* 지역 메뉴보다 위에 뜨도록 설정 */
+                top: auto; bottom: 0; width: 100%; height: 50dvh; 
+                transform: translateY(100%); 
+                border-right: none; border-top: none; border-radius: 20px 20px 0 0; 
+                box-shadow: 0 -5px 25px rgba(0,0,0,0.2); z-index: 960; 
+                padding-bottom: env(safe-area-inset-bottom);
             }
             .sidebar.open { transform: translateY(0); }
             
@@ -144,6 +145,8 @@
 
     <script type="text/javascript" src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=qt3apvwjb8"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <!-- 💡 마커 클러스터링 외부 라이브러리 추가 -->
+    <script src="https://cdn.jsdelivr.net/gh/navermaps/marker-tools.js@master/marker-clustering/src/MarkerClustering.js"></script>
 </head>
 <body>
 
@@ -154,7 +157,11 @@
 
     <header>
         <div class="menu-btn" onclick="toggleRegionMenu()">☰</div>
-        <div class="title">📚 전국 도서관 맵</div>
+        <div class="title" onclick="location.reload()">📚 도서관 맵</div>
+        <div class="search-box">
+            <input type="text" id="search-input" placeholder="이름 검색" onkeypress="if(event.keyCode==13) searchLibrary()">
+            <span class="search-btn" onclick="searchLibrary()">🔍</span>
+        </div>
     </header>
 
     <div class="legend-box">
@@ -166,29 +173,31 @@
     <div id="region-menu" class="region-menu">
         <div class="drag-handle" id="menu-drag-handle" onclick="toggleRegionMenu()">
             <div class="drag-pill"></div>
-            
+            <span class="drag-text" id="menu-drag-text">▲ 지역 메뉴 열기</span>
         </div>
-        <div id="region-menu-content" class="menu-scroll-area">
-            <!-- 지역 데이터가 여기에 들어옵니다 -->
-        </div>
+        <div id="region-menu-content" class="menu-scroll-area"></div>
     </div>
 
     <!-- 상세정보 사이드바/바텀시트 -->
     <div id="info-sidebar" class="sidebar">
         <div class="drag-handle" id="info-drag-handle" onclick="closeInfoSidebar()">
             <div class="drag-pill"></div>
-            
+            <span class="drag-text">▼ 아래로 내려서 닫기</span>
         </div>
         <div class="sidebar-scroll-area">
             <span class="close-btn" onclick="closeInfoSidebar()">✕</span>
-            <h2 id="lib-name">도서관 이름</h2>
+            <h2 id="lib-name">도서관 이름 <span id="fav-btn" style="cursor:pointer; font-size:22px;" onclick="toggleFav()">🤍</span></h2>
             <div id="lib-type" class="lib-type-badge" style="background: #999;">유형</div>
             <hr>
             <div class="info-row"><strong>📍 주소</strong> <span id="lib-addr"></span></div>
             <div class="info-row"><strong>⏰ 운영</strong> <span id="lib-time"></span></div>
             <div class="info-row"><strong>🛑 휴관일</strong> <span id="lib-closed"></span></div>
             <div class="info-row"><strong>📞 전화</strong> <span id="lib-phone"></span></div>
-            <a href="#" id="lib-link" class="btn-link" target="_blank">🌐 홈페이지 바로가기</a>
+            
+            <div class="btn-group">
+                <a href="#" id="lib-link" class="btn-link btn-home" target="_blank">🌐 홈페이지</a>
+                <a href="#" id="lib-dir" class="btn-link btn-dir" target="_blank">🚀 카카오 길찾기</a>
+            </div>
         </div>
     </div>
 
@@ -201,6 +210,11 @@
         var activeMarkers = [];  
         var myLocationMarker = null; 
         var regionTree = {}; 
+        var markerClustering = null; // 클러스터링 변수
+
+        // 즐겨찾기(Favorites) 데이터 불러오기
+        var favLibs = JSON.parse(localStorage.getItem('favLibs') || '[]');
+        var currentLib = null; // 현재 선택된 도서관
 
         window.onload = function() {
             Papa.parse('data.csv', {
@@ -225,16 +239,12 @@
                         row.isSmall = isSmall;
 
                         if (depth1 && depth1.length >= 2) {
-                            if (!regionTree[depth1]) {
-                                regionTree[depth1] = { publicCount: 0, smallCount: 0, sigungus: {} };
-                            }
+                            if (!regionTree[depth1]) regionTree[depth1] = { publicCount: 0, smallCount: 0, sigungus: {} };
                             if (isPublic) regionTree[depth1].publicCount++;
                             if (isSmall) regionTree[depth1].smallCount++;
 
                             if (depth2 && depth2.length >= 2) {
-                                if (!regionTree[depth1].sigungus[depth2]) {
-                                    regionTree[depth1].sigungus[depth2] = { publicCount: 0, smallCount: 0 };
-                                }
+                                if (!regionTree[depth1].sigungus[depth2]) regionTree[depth1].sigungus[depth2] = { publicCount: 0, smallCount: 0 };
                                 if (isPublic) regionTree[depth1].sigungus[depth2].publicCount++;
                                 if (isSmall) regionTree[depth1].sigungus[depth2].smallCount++;
                             }
@@ -242,7 +252,7 @@
                     });
 
                     buildRegionMenuUI();
-                    initSwipeHandlers(); // 스와이프 기능 활성화
+                    initSwipeHandlers(); 
                     
                     document.getElementById('loading').style.display = 'none';
                     selectRegion('전체');
@@ -254,57 +264,63 @@
             });
         };
 
+        // UI 생성
         function buildRegionMenuUI() {
             var menuDiv = document.getElementById('region-menu-content');
             var html = `<div class="top-item" onclick="selectRegion('내위치')">📍 내 주변 5km 보기</div>`;
+            html += `<div class="top-item top-fav" onclick="selectRegion('즐겨찾기')">⭐ 내 즐겨찾기 보기</div>`;
             html += `<div class="top-item" onclick="selectRegion('전체')">🗺️ 전국 전체보기</div>`;
 
             var sidos = Object.keys(regionTree).sort();
-            
             sidos.forEach(function(sido) {
                 var sidoData = regionTree[sido];
                 var sigungus = Object.keys(sidoData.sigungus).sort();
                 var sidoCountText = `<span class="count-text">공공(<span class="count-public">${sidoData.publicCount}</span>) 작은(<span class="count-small">${sidoData.smallCount}</span>)</span>`;
 
                 html += `<div class="sido-group">`;
-                html += `  <div class="sido-item">
-                             <span class="sido-name" onclick="selectRegion('${sido}')">
-                                <span>${sido}</span> ${sidoCountText}
-                             </span>`;
-                
-                if (sigungus.length > 0) {
-                    html += `<span class="sido-arrow" id="arrow-${sido}" onclick="toggleSigungu(event, '${sido}')">▼</span>`;
-                }
-                
-                html += `  </div>`;
-                html += `  <div class="sigungu-list" id="list-${sido}">`;
+                html += `  <div class="sido-item"><span class="sido-name" onclick="selectRegion('${sido}')"><span>${sido}</span> ${sidoCountText}</span>`;
+                if (sigungus.length > 0) html += `<span class="sido-arrow" id="arrow-${sido}" onclick="toggleSigungu(event, '${sido}')">▼</span>`;
+                html += `  </div><div class="sigungu-list" id="list-${sido}">`;
                 
                 sigungus.forEach(function(sigungu) {
                     var sigunguData = sidoData.sigungus[sigungu];
                     var sigunguCountText = `<span class="count-text">공공(<span class="count-public">${sigunguData.publicCount}</span>) 작은(<span class="count-small">${sigunguData.smallCount}</span>)</span>`;
-                    
-                    html += `    <div class="sigungu-item" onclick="selectRegion('${sido}', '${sigungu}')">
-                                    <span>- ${sigungu}</span> ${sigunguCountText}
-                                 </div>`;
+                    html += `    <div class="sigungu-item" onclick="selectRegion('${sido}', '${sigungu}')"><span>- ${sigungu}</span> ${sigunguCountText}</div>`;
                 });
-                
                 html += `  </div></div>`;
             });
-
             menuDiv.innerHTML = html;
+        }
+
+        // 통합 검색 기능 (이름으로 찾기)
+        function searchLibrary() {
+            var keyword = document.getElementById('search-input').value.trim();
+            if(!keyword) return;
+            closeRegionMenu();
+            clearMap();
+
+            var bounds = new naver.maps.LatLngBounds();
+            var count = 0;
+
+            allLibraryData.forEach(function(row) {
+                if(row['도서관명'] && row['도서관명'].indexOf(keyword) !== -1) {
+                    var lat = parseFloat(row['위도']), lng = parseFloat(row['경도']);
+                    if (!isNaN(lat) && !isNaN(lng)) {
+                        createMarker(row, lat, lng);
+                        bounds.extend(new naver.maps.LatLng(lat, lng));
+                        count++;
+                    }
+                }
+            });
+            updateClustersAndBounds(bounds, count);
         }
 
         function toggleSigungu(event, sido) {
             event.stopPropagation(); 
             var list = document.getElementById('list-' + sido);
             var arrow = document.getElementById('arrow-' + sido);
-            if (list.style.display === 'block') {
-                list.style.display = 'none';
-                arrow.innerText = '▼';
-            } else {
-                list.style.display = 'block';
-                arrow.innerText = '▲';
-            }
+            if (list.style.display === 'block') { list.style.display = 'none'; arrow.innerText = '▼'; } 
+            else { list.style.display = 'block'; arrow.innerText = '▲'; }
         }
 
         function findUserLocation() {
@@ -312,14 +328,11 @@
                 navigator.geolocation.getCurrentPosition(function(position) {
                     document.getElementById('loading').style.display = 'none';
                     showNearbyLibraries(position.coords.latitude, position.coords.longitude);
-                }, function(error) {
+                }, function() {
                     document.getElementById('loading').style.display = 'none';
                     selectRegion('서울특별시'); 
                 }, { timeout: 10000, enableHighAccuracy: true });
-            } else {
-                document.getElementById('loading').style.display = 'none';
-                selectRegion('서울특별시');
-            }
+            } else { selectRegion('서울특별시'); }
         }
 
         function showNearbyLibraries(userLat, userLng) {
@@ -329,29 +342,20 @@
             bounds.extend(myPos);
 
             myLocationMarker = new naver.maps.Marker({
-                position: myPos,
-                map: map,
-                icon: {
-                    content: '<div style="width:16px;height:16px;background:#e74c3c;border-radius:50%;border:2px solid white;box-shadow:0 0 5px rgba(0,0,0,0.5);"></div>',
-                    anchor: new naver.maps.Point(9, 9)
-                },
-                title: '내 위치'
+                position: myPos, map: map, title: '내 위치',
+                icon: { content: '<div style="width:16px;height:16px;background:#e74c3c;border-radius:50%;border:2px solid white;box-shadow:0 0 5px rgba(0,0,0,0.5);"></div>', anchor: new naver.maps.Point(9, 9) }
             });
 
             var count = 0;
             allLibraryData.forEach(function(row) {
                 var lat = parseFloat(row['위도']), lng = parseFloat(row['경도']);
-                if (!isNaN(lat) && !isNaN(lng)) {
-                    if (getDistance(userLat, userLng, lat, lng) <= 5) {
-                        createMarker(row, lat, lng);
-                        bounds.extend(new naver.maps.LatLng(lat, lng));
-                        count++;
-                    }
+                if (!isNaN(lat) && !isNaN(lng) && getDistance(userLat, userLng, lat, lng) <= 5) {
+                    createMarker(row, lat, lng);
+                    bounds.extend(new naver.maps.LatLng(lat, lng));
+                    count++;
                 }
             });
-
-            if (count > 0) map.fitBounds(bounds, { margin: 50 });
-            else { map.setCenter(myPos); map.setZoom(14); alert("반경 5km 이내에 등록된 도서관이 없습니다."); }
+            updateClustersAndBounds(bounds, count, myPos);
         }
 
         function selectRegion(sidoKeyword, sigunguKeyword) {
@@ -370,10 +374,13 @@
 
             allLibraryData.forEach(function(row) {
                 var lat = parseFloat(row['위도']), lng = parseFloat(row['경도']);
-                
                 if (!isNaN(lat) && !isNaN(lng)) {
                     var isMatch = false;
+                    
                     if (sidoKeyword === '전체') isMatch = true;
+                    else if (sidoKeyword === '즐겨찾기') {
+                        if (favLibs.indexOf(row['도서관명']) !== -1) isMatch = true;
+                    }
                     else if (row.depth1 === sidoKeyword) {
                         if (!sigunguKeyword) isMatch = true;
                         else if (row.depth2 === sigunguKeyword) isMatch = true;
@@ -386,15 +393,52 @@
                     }
                 }
             });
+            updateClustersAndBounds(bounds, count);
+        }
 
-            if (count > 0) map.fitBounds(bounds, { margin: 30 });
-            else alert("해당 지역에 등록된 도서관 데이터가 없습니다.");
+        // 💡 클러스터링 적용 및 지도 이동 공통 함수
+        function updateClustersAndBounds(bounds, count, myPos) {
+            // 클러스터링 외부 스크립트가 정상 로드되었는지 확인
+            if (typeof MarkerClustering !== 'undefined') {
+                if (!markerClustering) {
+                    markerClustering = new MarkerClustering({
+                        minClusterSize: 2,
+                        maxZoom: 11, // 줌 레벨 11 이하면 클러스터링, 그 이상 확대하면 개별 핀 표시
+                        map: map,
+                        markers: activeMarkers,
+                        disableClickZoom: false,
+                        gridSize: 100,
+                        icons: [{
+                            content: '<div style="width:40px;height:40px;line-height:40px;font-size:14px;color:white;text-align:center;font-weight:bold;background:rgba(46,204,113,0.9);border-radius:50%;box-shadow:0 2px 5px rgba(0,0,0,0.3);"></div>',
+                            size: new naver.maps.Size(40, 40),
+                            anchor: new naver.maps.Point(20, 20)
+                        }],
+                        indexGenerator: [100],
+                        stylingFunction: function(clusterMarker, count) {
+                            clusterMarker.getElement().querySelector('div').innerText = count;
+                        }
+                    });
+                } else {
+                    markerClustering.setMarkers(activeMarkers);
+                }
+            } else {
+                // 클러스터링 스크립트 로드 실패시 일반 마커 렌더링 (안전장치)
+                activeMarkers.forEach(m => m.setMap(map));
+            }
+
+            if (count > 0) {
+                map.fitBounds(bounds, { margin: 30 });
+            } else {
+                if(myPos) { map.setCenter(myPos); map.setZoom(14); }
+                else { alert("해당 조건에 맞는 도서관이 없습니다."); }
+            }
         }
 
         function createMarker(row, lat, lng) {
             var markerColor = row.isSmall ? '#27ae60' : '#8e44ad'; 
             var marker = new naver.maps.Marker({ 
-                position: new naver.maps.LatLng(lat, lng), map: map,
+                position: new naver.maps.LatLng(lat, lng), 
+                // map: map, // 클러스터링을 위해 map에 직접 렌더링하지 않음
                 icon: {
                     content: `<div style="width:14px;height:14px;background:${markerColor};border-radius:50%;border:2px solid white;box-shadow:0 0 4px rgba(0,0,0,0.4);"></div>`,
                     anchor: new naver.maps.Point(9, 9)
@@ -409,7 +453,9 @@
         }
 
         function clearMap() {
-            activeMarkers.forEach(m => m.setMap(null));
+            if(markerClustering) markerClustering.setMarkers([]);
+            else activeMarkers.forEach(m => m.setMap(null));
+            
             activeMarkers = [];
             if (myLocationMarker) { myLocationMarker.setMap(null); myLocationMarker = null; }
             closeInfoSidebar();
@@ -421,26 +467,41 @@
             return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
         }
 
-        /* 💡 UI 오픈/닫기 로직 (모바일 핸들 텍스트 변경 포함) */
+        // 즐겨찾기 하트 토글 로직
+        function toggleFav() {
+            if(!currentLib) return;
+            var name = currentLib['도서관명'];
+            var idx = favLibs.indexOf(name);
+            if(idx > -1) {
+                favLibs.splice(idx, 1);
+                document.getElementById('fav-btn').innerText = '🤍';
+            } else {
+                favLibs.push(name);
+                document.getElementById('fav-btn').innerText = '❤️';
+            }
+            localStorage.setItem('favLibs', JSON.stringify(favLibs));
+        }
+
         function toggleRegionMenu() { 
             var menu = document.getElementById('region-menu');
             var text = document.getElementById('menu-drag-text');
             if (!menu.classList.contains('show')) {
-                closeInfoSidebar(); 
-                menu.classList.add('show'); 
-                if(text) text.innerText = "▼ 아래로 내려서 닫기";
-            } else {
-                closeRegionMenu();
-            }
+                closeInfoSidebar(); menu.classList.add('show'); if(text) text.innerText = "▼ 아래로 내려서 닫기";
+            } else { closeRegionMenu(); }
         }
         function closeRegionMenu() { 
             document.getElementById('region-menu').classList.remove('show'); 
             var text = document.getElementById('menu-drag-text');
-            if(text) text.innerText = "▲ 메뉴 쓸어올리기";
+            if(text) text.innerText = "▲ 지역 메뉴 열기";
         }
 
         function openInfoSidebar(rowData) {
-            document.getElementById('lib-name').innerText = rowData['도서관명'] || '이름 없음';
+            currentLib = rowData;
+            var name = rowData['도서관명'] || '이름 없음';
+            var isFav = favLibs.indexOf(name) > -1;
+            
+            document.getElementById('lib-name').innerHTML = name + ` <span id="fav-btn" style="cursor:pointer; font-size:22px; vertical-align:middle;" onclick="toggleFav()">` + (isFav ? '❤️' : '🤍') + `</span>`;
+            
             var typeBadge = document.getElementById('lib-type');
             if(rowData.isSmall) { typeBadge.innerText = "작은도서관"; typeBadge.style.backgroundColor = "#27ae60"; } 
             else { typeBadge.innerText = "공공도서관"; typeBadge.style.backgroundColor = "#8e44ad"; }
@@ -458,35 +519,36 @@
                 linkBtn.style.display = 'inline-block';
             } else { linkBtn.style.display = 'none'; }
             
+            // 💡 카카오맵 길찾기 버튼 연동
+            var dirBtn = document.getElementById('lib-dir');
+            var lat = parseFloat(rowData['위도']);
+            var lng = parseFloat(rowData['경도']);
+            dirBtn.href = `https://map.kakao.com/link/to/${name},${lat},${lng}`;
+
             document.getElementById('info-sidebar').classList.add('open');
             closeRegionMenu(); 
         }
         function closeInfoSidebar() { document.getElementById('info-sidebar').classList.remove('open'); }
 
-        /* 💡 모바일 스와이프 제스처(쓸어올리기/내리기) 인식 로직 */
         function initSwipeHandlers() {
             var menuHandle = document.getElementById('menu-drag-handle');
             var infoHandle = document.getElementById('info-drag-handle');
             var startY = 0;
             
-            // 지역 메뉴 핸들 스와이프
             menuHandle.addEventListener('touchstart', function(e) { startY = e.touches[0].clientY; }, {passive: true});
             menuHandle.addEventListener('touchend', function(e) {
                 var endY = e.changedTouches[0].clientY;
-                if (startY - endY > 30) { // 위로 스와이프
+                if (startY - endY > 30) { 
                     if (!document.getElementById('region-menu').classList.contains('show')) toggleRegionMenu();
-                } else if (endY - startY > 30) { // 아래로 스와이프
+                } else if (endY - startY > 30) { 
                     if (document.getElementById('region-menu').classList.contains('show')) closeRegionMenu();
                 }
             }, {passive: true});
 
-            // 정보창 핸들 스와이프
             infoHandle.addEventListener('touchstart', function(e) { startY = e.touches[0].clientY; }, {passive: true});
             infoHandle.addEventListener('touchend', function(e) {
                 var endY = e.changedTouches[0].clientY;
-                if (endY - startY > 30) { // 아래로 스와이프
-                    closeInfoSidebar();
-                }
+                if (endY - startY > 30) closeInfoSidebar();
             }, {passive: true});
         }
     </script>
