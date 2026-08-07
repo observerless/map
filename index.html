@@ -35,7 +35,7 @@
 
         /* 지역 선택 메뉴 (PC: 왼쪽에서 나오는 사이드바 형태) */
         .region-menu {
-            position: absolute; top: 50px; left: 0; width: 320px; height: calc(100% - 60px);
+            position: absolute; top: 50px; left: 0; width: 320px; height: calc(100% - 50px);
             background-color: #ffffff; box-shadow: 3px 0 10px rgba(0,0,0,0.15); z-index: 950;
             transform: translateX(-100%); 
             transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -65,7 +65,7 @@
 
         /* 사이드바 (도서관 상세정보 - PC: 왼쪽에서 스르륵) */
         .sidebar {
-            position: absolute; top: 50px; height: calc(100% - 60px); width: 350px;
+            position: absolute; top: 50px; height: calc(100% - 50px); width: 350px;
             background-color: #ffffffe8; box-shadow: 2px 0 10px rgba(0,0,0,0.15);
             transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); z-index: 900; 
             overflow-y: auto; padding: 25px; box-sizing: border-box;
@@ -87,7 +87,7 @@
         .btn-link:hover { background-color: #004494; }
 
         /* 지도 및 로딩 */
-        #map-area { position: absolute; top: 60px; left: 0; width: 100%; height: calc(100% - 60px); z-index: 1; }
+        #map-area { position: absolute; top: 60px; left: 0; width: 100%; height: calc(100% - 50px); z-index: 1; }
         #loading {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
             background: rgba(255,255,255,0.85); z-index: 2000;
