@@ -33,7 +33,7 @@
         .legend-item:last-child { margin-bottom: 0; }
         .legend-color { width: 14px; height: 14px; border-radius: 50%; margin-right: 8px; border: 2px solid white; box-shadow: 0 0 3px rgba(0,0,0,0.3); }
 
-        /* 💡 수정됨: 지역 선택 메뉴 (왼쪽에서 나오는 사이드바 형태) */
+        /* 지역 선택 메뉴 (PC: 왼쪽에서 나오는 사이드바 형태) */
         .region-menu {
             position: absolute; top: 60px; left: 0; width: 320px; height: calc(100% - 60px);
             background-color: #ffffff; box-shadow: 3px 0 10px rgba(0,0,0,0.15); z-index: 950;
@@ -63,7 +63,7 @@
         .count-public { color: #8e44ad; font-weight: bold; } 
         .count-small { color: #27ae60; font-weight: bold; } 
 
-        /* 사이드바 (도서관 상세정보) */
+        /* 사이드바 (도서관 상세정보 - PC: 왼쪽에서 스르륵) */
         .sidebar {
             position: absolute; top: 60px; height: calc(100% - 60px); width: 350px;
             background-color: #ffffff; box-shadow: 2px 0 10px rgba(0,0,0,0.15);
@@ -96,6 +96,33 @@
         .spinner { border: 4px solid #f3f3f3; border-top: 4px solid #0056b3; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin-bottom: 15px; }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
         .loading-text { font-size: 18px; font-weight: bold; color: #0056b3; }
+
+        /* 📱 모바일 화면 (너비 600px 이하) 반응형 디자인 */
+        @media (max-width: 600px) {
+            /* 지역 메뉴 (모바일: 아래에서 위로) */
+            .region-menu {
+                top: auto; bottom: 0; width: 100%; height: 75vh;
+                transform: translateY(100%); /* 화면 아래쪽 밖으로 숨김 */
+                border-right: none; 
+                border-radius: 20px 20px 0 0; /* 위쪽 모서리 둥글게 (바텀시트 느낌) */
+                box-shadow: 0 -5px 20px rgba(0,0,0,0.2);
+            }
+            .region-menu.show { transform: translateY(0); } /* 위로 스르륵 등장 */
+
+            /* 도서관 상세 정보창 (모바일: 아래에서 위로) */
+            .sidebar {
+                top: auto; bottom: 0; width: 100%; height: 75vh;
+                transform: translateY(100%); 
+                border-right: none; border-top: 3px solid #0056b3;
+                border-radius: 20px 20px 0 0; 
+                box-shadow: 0 -5px 20px rgba(0,0,0,0.2);
+            }
+            .sidebar.open { transform: translateY(0); }
+            
+            /* 모바일에서 범례(Legend) 크기 약간 축소해서 시야 확보 */
+            .legend-box { top: 70px; right: 10px; padding: 8px 12px; font-size: 12px; }
+            .legend-color { width: 12px; height: 12px; }
+        }
     </style>
 
     <script type="text/javascript" src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=qt3apvwjb8"></script>
@@ -118,10 +145,10 @@
         <div class="legend-item"><div class="legend-color" style="background:#27ae60;"></div> 작은도서관</div>
     </div>
 
-    <!-- 지역 메뉴 사이드바 -->
+    <!-- 지역 메뉴 사이드바/바텀시트 -->
     <div id="region-menu" class="region-menu"></div>
 
-    <!-- 상세정보 사이드바 -->
+    <!-- 상세정보 사이드바/바텀시트 -->
     <div id="info-sidebar" class="sidebar">
         <span class="close-btn" onclick="closeInfoSidebar()">닫기 ✕</span>
         <h2 id="lib-name">도서관 이름</h2>
@@ -370,12 +397,9 @@
             return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
         }
 
-        // 💡 수정됨: 메뉴 열기/닫기 처리 (열 때 상세정보창 닫기)
         function toggleRegionMenu() { 
             var menu = document.getElementById('region-menu');
-            if (!menu.classList.contains('show')) {
-                closeInfoSidebar(); // 메뉴 열 때 정보창 치워주기
-            }
+            if (!menu.classList.contains('show')) closeInfoSidebar(); 
             menu.classList.toggle('show'); 
         }
         function closeRegionMenu() { document.getElementById('region-menu').classList.remove('show'); }
@@ -406,7 +430,7 @@
             } else { linkBtn.style.display = 'none'; }
             
             document.getElementById('info-sidebar').classList.add('open');
-            closeRegionMenu(); // 정보창 열 때 메뉴 치워주기
+            closeRegionMenu(); 
         }
         function closeInfoSidebar() { document.getElementById('info-sidebar').classList.remove('open'); }
     </script>
