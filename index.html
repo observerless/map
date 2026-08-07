@@ -51,7 +51,7 @@
 
         .top-item { padding: 15px 20px; font-size: 15px; font-weight: bold; color: #0056b3; cursor: pointer; border-bottom: 2px solid #e9ecef; }
         .top-item:hover { background-color: #f1f5f9; }
-        .top-fav { color: #e74c3c; }
+        .top-fav { color: #e74c3c; } /* 즐겨찾기 메뉴 색상 */
 
         .sido-group { border-bottom: 1px solid #f1f1f1; }
         .sido-item { display: flex; justify-content: space-between; align-items: center; }
@@ -85,7 +85,7 @@
         .info-row { margin-bottom: 12px; font-size: 14px; color: #495057; line-height: 1.5; }
         .info-row strong { color: #212529; display: inline-block; width: 70px; }
         
-        /* 버튼 그룹 */
+        /* 버튼 그룹 (홈페이지 & 길찾기) */
         .btn-group { display: flex; gap: 10px; margin-top: 20px; }
         .btn-link { flex: 1; padding: 12px 0; font-size: 14px; box-sizing: border-box; border-radius: 8px; font-weight: bold; text-align: center; text-decoration: none; transition: background 0.2s; }
         .btn-home { background-color: #f1f5f9; color: #0056b3; border: 1px solid #d9e2ec; }
@@ -103,11 +103,8 @@
         .spinner { border: 4px solid #f3f3f3; border-top: 4px solid #0056b3; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin-bottom: 15px; }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
         .loading-text { font-size: 18px; font-weight: bold; color: #0056b3; }
-        
-        /* 💡 전체보기용 매크로 마커 마우스 호버 효과 */
-        .macro-marker:hover { transform: scale(1.05); z-index: 999; }
 
-        /* 모바일 화면 바텀시트 디자인 */
+        /* 📱 모바일 화면 바텀시트 디자인 */
         @media (max-width: 600px) {
             header { justify-content: space-between; padding: 0 15px; }
             .menu-btn { display: none; } 
@@ -148,6 +145,7 @@
 
     <script type="text/javascript" src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=qt3apvwjb8"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <!-- 💡 마커 클러스터링 외부 라이브러리 추가 -->
     <script src="https://cdn.jsdelivr.net/gh/navermaps/marker-tools.js@master/marker-clustering/src/MarkerClustering.js"></script>
 </head>
 <body>
@@ -171,6 +169,7 @@
         <div class="legend-item"><div class="legend-color" style="background:#27ae60;"></div> 작은도서관</div>
     </div>
 
+    <!-- 지역 메뉴 사이드바/바텀시트 -->
     <div id="region-menu" class="region-menu">
         <div class="drag-handle" id="menu-drag-handle" onclick="toggleRegionMenu()">
             <div class="drag-pill"></div>
@@ -179,6 +178,7 @@
         <div id="region-menu-content" class="menu-scroll-area"></div>
     </div>
 
+    <!-- 상세정보 사이드바/바텀시트 -->
     <div id="info-sidebar" class="sidebar">
         <div class="drag-handle" id="info-drag-handle" onclick="closeInfoSidebar()">
             <div class="drag-pill"></div>
@@ -207,17 +207,14 @@
         var mapOptions = { center: new naver.maps.LatLng(36.35, 127.8), zoom: 6 };
         var map = new naver.maps.Map('map-area', mapOptions);
         var allLibraryData = []; 
-        
-        var publicMarkers = []; 
-        var smallMarkers = []; 
-        var macroMarkers = []; // 💡 전체보기용 매크로 마커 배열 추가
+        var activeMarkers = [];  
         var myLocationMarker = null; 
         var regionTree = {}; 
-        var clusterPublic = null;
-        var clusterSmall = null;
+        var markerClustering = null; // 클러스터링 변수
 
+        // 즐겨찾기(Favorites) 데이터 불러오기
         var favLibs = JSON.parse(localStorage.getItem('favLibs') || '[]');
-        var currentLib = null;
+        var currentLib = null; // 현재 선택된 도서관
 
         window.onload = function() {
             Papa.parse('data.csv', {
@@ -258,7 +255,7 @@
                     initSwipeHandlers(); 
                     
                     document.getElementById('loading').style.display = 'none';
-                    selectRegion('전체'); // 초기 로딩 시 전체 매크로 뷰 실행
+                    selectRegion('전체');
                 },
                 error: function(err) {
                     document.getElementById('loading').style.display = 'none';
@@ -267,6 +264,7 @@
             });
         };
 
+        // UI 생성
         function buildRegionMenuUI() {
             var menuDiv = document.getElementById('region-menu-content');
             var html = `<div class="top-item" onclick="selectRegion('내위치')">📍 내 주변 5km 보기</div>`;
@@ -294,6 +292,7 @@
             menuDiv.innerHTML = html;
         }
 
+        // 통합 검색 기능 (이름으로 찾기)
         function searchLibrary() {
             var keyword = document.getElementById('search-input').value.trim();
             if(!keyword) return;
@@ -359,7 +358,6 @@
             updateClustersAndBounds(bounds, count, myPos);
         }
 
-        // 💡 1. 지역 선택 메인 로직 업데이트 (전체보기 시 showMacroView 호출)
         function selectRegion(sidoKeyword, sigunguKeyword) {
             closeRegionMenu(); 
             
@@ -371,13 +369,6 @@
             }
 
             clearMap();
-
-            // '전체'가 선택된 경우 개별 마커를 렌더링하지 않고 매크로 뷰 띄우기
-            if (sidoKeyword === '전체') {
-                showMacroView();
-                return;
-            }
-
             var bounds = new naver.maps.LatLngBounds();
             var count = 0;
 
@@ -386,7 +377,8 @@
                 if (!isNaN(lat) && !isNaN(lng)) {
                     var isMatch = false;
                     
-                    if (sidoKeyword === '즐겨찾기') {
+                    if (sidoKeyword === '전체') isMatch = true;
+                    else if (sidoKeyword === '즐겨찾기') {
                         if (favLibs.indexOf(row['도서관명']) !== -1) isMatch = true;
                     }
                     else if (row.depth1 === sidoKeyword) {
@@ -404,96 +396,34 @@
             updateClustersAndBounds(bounds, count);
         }
 
-        // 💡 2. 매크로 뷰 (전국 현황판) 표시 함수 생성
-        function showMacroView() {
-            // 주요 지역별 대략적인 중심 좌표 설정 (시각적 겹침 방지를 위해 미세조정됨)
-            var regionCenters = {
-                '서울': {lat: 37.5665, lng: 126.9780}, '서울특별시': {lat: 37.5665, lng: 126.9780},
-                '부산': {lat: 35.1795, lng: 129.0756}, '부산광역시': {lat: 35.1795, lng: 129.0756},
-                '대구': {lat: 35.8714, lng: 128.6014}, '대구광역시': {lat: 35.8714, lng: 128.6014},
-                '인천': {lat: 37.4562, lng: 126.7052}, '인천광역시': {lat: 37.4562, lng: 126.7052},
-                '광주': {lat: 35.1595, lng: 126.8526}, '광주광역시': {lat: 35.1595, lng: 126.8526},
-                '대전': {lat: 36.3504, lng: 127.3845}, '대전광역시': {lat: 36.3504, lng: 127.3845},
-                '울산': {lat: 35.5383, lng: 129.3113}, '울산광역시': {lat: 35.5383, lng: 129.3113},
-                '세종': {lat: 36.4800, lng: 127.2890}, '세종특별자치시': {lat: 36.4800, lng: 127.2890}, '세종시': {lat: 36.4800, lng: 127.2890},
-                '경기': {lat: 37.5, lng: 127.3}, '경기도': {lat: 37.5, lng: 127.3}, 
-                '강원': {lat: 37.8, lng: 128.2}, '강원도': {lat: 37.8, lng: 128.2}, '강원특별자치도': {lat: 37.8, lng: 128.2},
-                '충북': {lat: 36.8, lng: 127.7}, '충청북도': {lat: 36.8, lng: 127.7}, 
-                '충남': {lat: 36.6, lng: 126.8}, '충청남도': {lat: 36.6, lng: 126.8},
-                '전북': {lat: 35.7, lng: 127.1}, '전라북도': {lat: 35.7, lng: 127.1}, '전북특별자치도': {lat: 35.7, lng: 127.1},
-                '전남': {lat: 34.8, lng: 126.5}, '전라남도': {lat: 34.8, lng: 126.5},
-                '경북': {lat: 36.3, lng: 128.7}, '경상북도': {lat: 36.3, lng: 128.7}, 
-                '경남': {lat: 35.3, lng: 128.2}, '경상남도': {lat: 35.3, lng: 128.2}, 
-                '제주': {lat: 33.4, lng: 126.5}, '제주특별자치도': {lat: 33.4, lng: 126.5}, '제주도': {lat: 33.4, lng: 126.5}
-            };
-
-            var bounds = new naver.maps.LatLngBounds();
-
-            Object.keys(regionTree).forEach(function(sido) {
-                var coords = regionCenters[sido];
-                // 매칭되는 지역 좌표가 없으면 기본 중앙값 처리
-                var lat = coords ? coords.lat : 36.5;
-                var lng = coords ? coords.lng : 127.5;
-                var sidoData = regionTree[sido];
-                
-                // 하나의 마커 안에 [보라색 원] [초록색 원] [지역명] 을 통합한 커스텀 HTML 생성
-                var marker = new naver.maps.Marker({
-                    position: new naver.maps.LatLng(lat, lng),
-                    map: map,
-                    icon: {
-                        content: `
-                            <div class="macro-marker" style="display:flex; flex-direction:column; align-items:center; cursor:pointer; transition: transform 0.2s;">
-                                <div style="display:flex; gap:4px; margin-bottom:4px;">
-                                    <div style="width:40px;height:40px;line-height:40px;font-size:13px;color:white;text-align:center;font-weight:bold;background:rgba(142,68,173,0.9);border-radius:50%;box-shadow:0 2px 5px rgba(0,0,0,0.4);">${sidoData.publicCount}</div>
-                                    <div style="width:40px;height:40px;line-height:40px;font-size:13px;color:white;text-align:center;font-weight:bold;background:rgba(39,174,96,0.9);border-radius:50%;box-shadow:0 2px 5px rgba(0,0,0,0.4);">${sidoData.smallCount}</div>
-                                </div>
-                                <div style="background:rgba(255,255,255,0.9); padding:3px 10px; border-radius:12px; font-size:13px; font-weight:bold; color:#333; box-shadow:0 2px 4px rgba(0,0,0,0.3); letter-spacing:-0.5px;">${sido}</div>
-                            </div>
-                        `,
-                        anchor: new naver.maps.Point(42, 35) // 마커 중심점 조정
-                    },
-                    zIndex: 100
-                });
-
-                // 마커 클릭 시 해당 지역으로 줌인하는 이벤트 연동!
-                naver.maps.Event.addListener(marker, 'click', function(e) {
-                    selectRegion(sido);
-                });
-
-                macroMarkers.push(marker);
-                bounds.extend(new naver.maps.LatLng(lat, lng));
-            });
-
-            // 전체 마커가 한눈에 보이도록 지도 배율 조정
-            map.fitBounds(bounds, { margin: 50 });
-        }
-
+        // 💡 클러스터링 적용 및 지도 이동 공통 함수
         function updateClustersAndBounds(bounds, count, myPos) {
+            // 클러스터링 외부 스크립트가 정상 로드되었는지 확인
             if (typeof MarkerClustering !== 'undefined') {
-                if (!clusterPublic) {
-                    clusterPublic = new MarkerClustering({
-                        minClusterSize: 2, maxZoom: 11, map: map, markers: publicMarkers, disableClickZoom: false, gridSize: 100,
+                if (!markerClustering) {
+                    markerClustering = new MarkerClustering({
+                        minClusterSize: 2,
+                        maxZoom: 11, // 줌 레벨 11 이하면 클러스터링, 그 이상 확대하면 개별 핀 표시
+                        map: map,
+                        markers: activeMarkers,
+                        disableClickZoom: false,
+                        gridSize: 100,
                         icons: [{
-                            content: '<div style="width:40px;height:40px;line-height:40px;font-size:14px;color:white;text-align:center;font-weight:bold;background:rgba(142,68,173,0.9);border-radius:50%;box-shadow:0 2px 5px rgba(0,0,0,0.3);"></div>',
-                            size: new naver.maps.Size(40, 40), anchor: new naver.maps.Point(42, 20)
+                            content: '<div style="width:40px;height:40px;line-height:40px;font-size:14px;color:white;text-align:center;font-weight:bold;background:rgba(46,204,113,0.9);border-radius:50%;box-shadow:0 2px 5px rgba(0,0,0,0.3);"></div>',
+                            size: new naver.maps.Size(40, 40),
+                            anchor: new naver.maps.Point(20, 20)
                         }],
-                        indexGenerator: [100], stylingFunction: function(clusterMarker, count) { clusterMarker.getElement().querySelector('div').innerText = count; }
+                        indexGenerator: [100],
+                        stylingFunction: function(clusterMarker, count) {
+                            clusterMarker.getElement().querySelector('div').innerText = count;
+                        }
                     });
-                } else { clusterPublic.setMarkers(publicMarkers); }
-
-                if (!clusterSmall) {
-                    clusterSmall = new MarkerClustering({
-                        minClusterSize: 2, maxZoom: 11, map: map, markers: smallMarkers, disableClickZoom: false, gridSize: 100,
-                        icons: [{
-                            content: '<div style="width:40px;height:40px;line-height:40px;font-size:14px;color:white;text-align:center;font-weight:bold;background:rgba(39,174,96,0.9);border-radius:50%;box-shadow:0 2px 5px rgba(0,0,0,0.3);"></div>',
-                            size: new naver.maps.Size(40, 40), anchor: new naver.maps.Point(-2, 20)
-                        }],
-                        indexGenerator: [100], stylingFunction: function(clusterMarker, count) { clusterMarker.getElement().querySelector('div').innerText = count; }
-                    });
-                } else { clusterSmall.setMarkers(smallMarkers); }
+                } else {
+                    markerClustering.setMarkers(activeMarkers);
+                }
             } else {
-                publicMarkers.forEach(m => m.setMap(map));
-                smallMarkers.forEach(m => m.setMap(map));
+                // 클러스터링 스크립트 로드 실패시 일반 마커 렌더링 (안전장치)
+                activeMarkers.forEach(m => m.setMap(map));
             }
 
             if (count > 0) {
@@ -505,18 +435,16 @@
         }
 
         function createMarker(row, lat, lng) {
-            var isSmall = row.isSmall;
-            var markerColor = isSmall ? '#27ae60' : '#8e44ad'; 
+            var markerColor = row.isSmall ? '#27ae60' : '#8e44ad'; 
             var marker = new naver.maps.Marker({ 
                 position: new naver.maps.LatLng(lat, lng), 
+                // map: map, // 클러스터링을 위해 map에 직접 렌더링하지 않음
                 icon: {
                     content: `<div style="width:14px;height:14px;background:${markerColor};border-radius:50%;border:2px solid white;box-shadow:0 0 4px rgba(0,0,0,0.4);"></div>`,
                     anchor: new naver.maps.Point(9, 9)
                 }
             });
-            
-            if (isSmall) { smallMarkers.push(marker); } 
-            else { publicMarkers.push(marker); }
+            activeMarkers.push(marker);
             
             naver.maps.Event.addListener(marker, 'click', function(e) {
                 openInfoSidebar(row);
@@ -524,20 +452,11 @@
             });
         }
 
-        // 💡 3. 초기화 함수 업데이트 (매크로 마커도 삭제되도록 추가)
         function clearMap() {
-            if(clusterPublic) clusterPublic.setMarkers([]);
-            else publicMarkers.forEach(m => m.setMap(null));
-
-            if(clusterSmall) clusterSmall.setMarkers([]);
-            else smallMarkers.forEach(m => m.setMap(null));
+            if(markerClustering) markerClustering.setMarkers([]);
+            else activeMarkers.forEach(m => m.setMap(null));
             
-            macroMarkers.forEach(m => m.setMap(null));
-            
-            publicMarkers = [];
-            smallMarkers = [];
-            macroMarkers = [];
-            
+            activeMarkers = [];
             if (myLocationMarker) { myLocationMarker.setMap(null); myLocationMarker = null; }
             closeInfoSidebar();
         }
@@ -548,6 +467,7 @@
             return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
         }
 
+        // 즐겨찾기 하트 토글 로직
         function toggleFav() {
             if(!currentLib) return;
             var name = currentLib['도서관명'];
@@ -599,6 +519,7 @@
                 linkBtn.style.display = 'inline-block';
             } else { linkBtn.style.display = 'none'; }
             
+            // 💡 카카오맵 길찾기 버튼 연동
             var dirBtn = document.getElementById('lib-dir');
             var lat = parseFloat(rowData['위도']);
             var lng = parseFloat(rowData['경도']);
