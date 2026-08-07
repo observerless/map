@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>전국 도서관 맵</title>
+    <title>map</title>
     <style>
         /* 기본 스타일 초기화 */
         body, html { margin: 0; padding: 0; height: 100%; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; overflow: hidden; }
@@ -12,11 +12,28 @@
         header {
             position: absolute; top: 0; left: 0; width: 100%; height: 60px;
             background-color: #ffffff; box-shadow: 0 2px 5px rgba(0,0,0,0.1);
-            display: flex; align-items: center; justify-content: space-between;
+            display: flex; align-items: center; justify-content: center;
             padding: 0 20px; box-sizing: border-box; z-index: 1000;
         }
 
+        /* 햄버거 메뉴 버튼 */
+        .menu-btn {
+            position: absolute; left: 20px; font-size: 24px; color: #0056b3; 
+            cursor: pointer; padding: 5px; user-select: none;
+        }
+
         .title { font-weight: bold; font-size: 22px; color: #0056b3; letter-spacing: -0.5px; }
+
+        /* 지역 선택 드롭다운 메뉴 */
+        .region-menu {
+            position: absolute; top: 60px; left: 0; width: 150px; background-color: #ffffff;
+            box-shadow: 2px 5px 10px rgba(0,0,0,0.15); z-index: 950;
+            max-height: 0; overflow: hidden; transition: max-height 0.3s ease-in-out;
+            border-bottom-right-radius: 10px;
+        }
+        .region-menu.show { max-height: 500px; overflow-y: auto; } /* 펼쳐졌을 때 */
+        .region-item { padding: 12px 20px; font-size: 15px; color: #333; cursor: pointer; border-bottom: 1px solid #f1f1f1; }
+        .region-item:hover { background-color: #f8f9fa; color: #0056b3; font-weight: bold; }
 
         /* 사이드바 (상세 정보창) 디자인 */
         .sidebar {
@@ -55,7 +72,7 @@
         .loading-text { font-size: 18px; font-weight: bold; color: #0056b3; }
     </style>
 
-    <!-- 네이버 지도 API (발급받으신 클라이언트 ID 적용 완료) -->
+    <!-- 네이버 지도 API -->
     <script type="text/javascript" src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=qt3apvwjb8"></script>
     
     <!-- CSV 파싱 라이브러리 -->
@@ -66,13 +83,37 @@
     <!-- 데이터 로딩 중 화면 -->
     <div id="loading">
         <div class="spinner"></div>
-        <div class="loading-text">도서관 데이터를 불러오는 중입니다... 🚀</div>
+        <div id="loading-msg" class="loading-text">도서관 데이터를 불러오는 중입니다... 🚀</div>
     </div>
 
     <!-- 상단 네비게이션 -->
     <header>
+        <div class="menu-btn" onclick="toggleRegionMenu()">☰</div>
         <div class="title">📚 전국 도서관 맵</div>
     </header>
+
+    <!-- 지역 선택 메뉴 -->
+    <div id="region-menu" class="region-menu">
+        <div class="region-item" onclick="selectRegion('내위치')">📍 내 주변 보기</div>
+        <div class="region-item" onclick="selectRegion('전체')">전체보기</div>
+        <div class="region-item" onclick="selectRegion('서울')">서울특별시</div>
+        <div class="region-item" onclick="selectRegion('경기')">경기도</div>
+        <div class="region-item" onclick="selectRegion('인천')">인천광역시</div>
+        <div class="region-item" onclick="selectRegion('강원')">강원도</div>
+        <div class="region-item" onclick="selectRegion('충북')">충청북도</div>
+        <div class="region-item" onclick="selectRegion('충남')">충청남도</div>
+        <div class="region-item" onclick="selectRegion('대전')">대전광역시</div>
+        <div class="region-item" onclick="selectRegion('세종')">세종특별자치시</div>
+        <div class="region-item" onclick="selectRegion('전북')">전라북도</div>
+        <div class="region-item" onclick="selectRegion('전남')">전라남도</div>
+        <div class="region-item" onclick="selectRegion('광주')">광주광역시</div>
+        <div class="region-item" onclick="selectRegion('경북')">경상북도</div>
+        <div class="region-item" onclick="selectRegion('경남')">경상남도</div>
+        <div class="region-item" onclick="selectRegion('대구')">대구광역시</div>
+        <div class="region-item" onclick="selectRegion('울산')">울산광역시</div>
+        <div class="region-item" onclick="selectRegion('부산')">부산광역시</div>
+        <div class="region-item" onclick="selectRegion('제주')">제주특별자치도</div>
+    </div>
 
     <!-- 상세 정보 사이드바 -->
     <div id="info-sidebar" class="sidebar">
@@ -90,61 +131,188 @@
     <div id="map-area"></div>
 
     <script>
-        // 1. 네이버 지도 초기 설정
-        var mapOptions = {
-            center: new naver.maps.LatLng(36.35, 127.8), 
-            zoom: 6 
-        };
+        // 전역 변수 설정
+        var mapOptions = { center: new naver.maps.LatLng(36.35, 127.8), zoom: 6 };
         var map = new naver.maps.Map('map-area', mapOptions);
-        var markers = []; 
+        var allLibraryData = []; // CSV 원본 데이터를 모두 저장할 배열
+        var activeMarkers = [];  // 현재 지도에 표시된 마커들을 관리할 배열
+        var myLocationMarker = null; // 내 위치를 표시할 커스텀 마커 (빨간 점)
 
-        // 2. CSV 파일 자동 읽어오기 및 마커 생성
+        // 1. CSV 파일 파싱 및 초기 실행
         window.onload = function() {
             Papa.parse('data.csv', {
                 download: true,
                 header: true,
-                encoding: "EUC-KR", // 한글 깨짐 방지
+                encoding: "EUC-KR",
                 complete: function(results) {
-                    var data = results.data;
-                    console.log("데이터 불러오기 성공! 총 데이터 수:", data.length);
+                    allLibraryData = results.data;
+                    console.log("데이터 로드 성공: " + allLibraryData.length + "개");
                     
-                    // 지도에 마커(핀)를 찍는 코드 복구 완료!
-                    for (var i = 0; i < data.length; i++) {
-                        var row = data[i];
-                        var lat = parseFloat(row['위도']);
-                        var lng = parseFloat(row['경도']);
-
-                        // 위도와 경도 숫자가 정상적으로 있는 경우에만 핀을 찍음
-                        if (!isNaN(lat) && !isNaN(lng)) {
-                            var marker = new naver.maps.Marker({
-                                position: new naver.maps.LatLng(lat, lng),
-                                map: map
-                            });
-                            markers.push(marker);
-
-                            // 마커 클릭 시 사이드바 열기 이벤트 추가
-                            (function(marker, rowData) {
-                                naver.maps.Event.addListener(marker, 'click', function(e) {
-                                    openInfoSidebar(rowData);
-                                });
-                            })(marker, row);
-                        }
-                    }
-                    
-                    // 완료 시 로딩 화면 끄기
-                    document.getElementById('loading').style.display = 'none';
-                    console.log("총 " + markers.length + "개의 도서관 로드 완료!");
+                    // 데이터 로드 완료 후 사용자의 위치 확인 시도
+                    document.getElementById('loading-msg').innerText = "사용자의 위치를 찾고 있습니다... 📍";
+                    findUserLocation();
                 },
                 error: function(err) {
-                    // 에러 발생 시 처리
                     document.getElementById('loading').style.display = 'none';
-                    alert("데이터를 불러오지 못했습니다. 'data.csv' 파일이 같은 폴더에 있는지 확인해주세요.");
-                    console.log("PapaParse 에러 상세:", err);
+                    alert("데이터를 불러오지 못했습니다. 'data.csv' 파일을 확인해주세요.");
                 }
             });
         };
 
-        // 3. 사이드바 열기/닫기 함수
+        // 2. 내 위치 탐색 기능
+        function findUserLocation() {
+            if (navigator.geolocation) {
+                // 브라우저가 위치 정보를 지원하는 경우
+                navigator.geolocation.getCurrentPosition(function(position) {
+                    var lat = position.coords.latitude;
+                    var lng = position.coords.longitude;
+                    
+                    document.getElementById('loading').style.display = 'none';
+                    showNearbyLibraries(lat, lng); // 내 주변 도서관 표시 함수 호출
+
+                }, function(error) {
+                    // 위치 정보 제공을 거부하거나 실패한 경우 (기본값 서울 띄우기)
+                    document.getElementById('loading').style.display = 'none';
+                    selectRegion('서울'); 
+                }, { timeout: 10000 }); // 10초 이상 걸리면 실패 처리
+            } else {
+                // 위치 기능을 아예 지원하지 않는 브라우저
+                document.getElementById('loading').style.display = 'none';
+                selectRegion('서울');
+            }
+        }
+
+        // 3. 내 주변 5km 이내 도서관 표시
+        function showNearbyLibraries(userLat, userLng) {
+            clearMap(); // 기존 마커 싹 지우기
+
+            var bounds = new naver.maps.LatLngBounds();
+            var myPos = new naver.maps.LatLng(userLat, userLng);
+            bounds.extend(myPos); // 내 위치를 바운더리에 포함
+
+            // 내 위치를 눈에 띄는 빨간 점으로 표시
+            myLocationMarker = new naver.maps.Marker({
+                position: myPos,
+                map: map,
+                icon: {
+                    content: '<div style="width:16px;height:16px;background:red;border-radius:50%;border:2px solid white;box-shadow:0 0 5px rgba(0,0,0,0.5);"></div>',
+                    anchor: new naver.maps.Point(9, 9)
+                },
+                title: '내 위치'
+            });
+
+            var count = 0;
+            // 모든 도서관을 돌면서 거리 계산
+            for (var i = 0; i < allLibraryData.length; i++) {
+                var row = allLibraryData[i];
+                var lat = parseFloat(row['위도']);
+                var lng = parseFloat(row['경도']);
+
+                if (!isNaN(lat) && !isNaN(lng)) {
+                    var distance = getDistance(userLat, userLng, lat, lng);
+                    // 반경 5km 이내인 도서관만 마커 생성
+                    if (distance <= 5) {
+                        createMarker(row, lat, lng);
+                        bounds.extend(new naver.maps.LatLng(lat, lng));
+                        count++;
+                    }
+                }
+            }
+
+            // 발견된 도서관이 있으면 그 영역만큼 지도 확대/이동, 없으면 그냥 내 위치로 확대
+            if (count > 0) {
+                map.fitBounds(bounds, { margin: 50 }); // 여백을 살짝 주고 줌
+            } else {
+                map.setCenter(myPos);
+                map.setZoom(14);
+                alert("반경 5km 이내에 등록된 도서관이 없습니다.");
+            }
+        }
+
+        // 4. 지역 선택 기능 (드롭다운 메뉴에서 클릭 시)
+        function selectRegion(regionKeyword) {
+            closeRegionMenu(); // 메뉴 닫기
+            
+            if (regionKeyword === '내위치') {
+                document.getElementById('loading').style.display = 'flex';
+                document.getElementById('loading-msg').innerText = "위치를 다시 찾고 있습니다...";
+                findUserLocation();
+                return;
+            }
+
+            clearMap(); // 기존 마커 싹 지우기
+            var bounds = new naver.maps.LatLngBounds();
+            var count = 0;
+
+            for (var i = 0; i < allLibraryData.length; i++) {
+                var row = allLibraryData[i];
+                var lat = parseFloat(row['위도']);
+                var lng = parseFloat(row['경도']);
+                var address = row['소재지도로명주소'] || row['시도명'] || "";
+
+                if (!isNaN(lat) && !isNaN(lng)) {
+                    // '전체'이거나 주소에 해당 지역 키워드가 포함되어 있으면 마커 생성
+                    if (regionKeyword === '전체' || address.indexOf(regionKeyword) !== -1) {
+                        createMarker(row, lat, lng);
+                        bounds.extend(new naver.maps.LatLng(lat, lng));
+                        count++;
+                    }
+                }
+            }
+
+            // 조건에 맞는 마커가 있으면 지도 크기 자동 조절
+            if (count > 0) {
+                map.fitBounds(bounds, { margin: 30 });
+            }
+        }
+
+        // 5. 마커 생성 공통 함수
+        function createMarker(row, lat, lng) {
+            var marker = new naver.maps.Marker({
+                position: new naver.maps.LatLng(lat, lng),
+                map: map
+            });
+            activeMarkers.push(marker);
+
+            naver.maps.Event.addListener(marker, 'click', function(e) {
+                openInfoSidebar(row);
+                map.panTo(marker.getPosition());
+            });
+        }
+
+        // 6. 지도 위 모든 마커 지우기 (초기화)
+        function clearMap() {
+            for (var i = 0; i < activeMarkers.length; i++) {
+                activeMarkers[i].setMap(null);
+            }
+            activeMarkers = [];
+            if (myLocationMarker) {
+                myLocationMarker.setMap(null);
+                myLocationMarker = null;
+            }
+            closeInfoSidebar(); // 지역 바꿀 때 사이드바도 닫아주기
+        }
+
+        // (부록) 두 좌표 간의 거리 계산 공식 (Haversine Formula) - 결과값 단위: km
+        function getDistance(lat1, lon1, lat2, lon2) {
+            var R = 6371; 
+            var dLat = (lat2 - lat1) * Math.PI / 180;
+            var dLon = (lon2 - lon1) * Math.PI / 180;
+            var a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                    Math.sin(dLon/2) * Math.sin(dLon/2);
+            var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            return R * c;
+        }
+
+        // UI 토글 관련 함수들
+        function toggleRegionMenu() {
+            document.getElementById('region-menu').classList.toggle('show');
+        }
+        function closeRegionMenu() {
+            document.getElementById('region-menu').classList.remove('show');
+        }
+
         function openInfoSidebar(rowData) {
             document.getElementById('lib-name').innerText = rowData['도서관명'] || '이름 정보 없음';
             document.getElementById('lib-addr').innerText = rowData['소재지도로명주소'] || '주소 정보 없음';
@@ -159,16 +327,14 @@
             var linkBtn = document.getElementById('lib-link');
             if (rowData['홈페이지주소'] && rowData['홈페이지주소'] !== 'nan' && rowData['홈페이지주소'].trim() !== '') {
                 var url = rowData['홈페이지주소'].trim();
-                if(!url.startsWith('http')) {
-                    url = 'http://' + url;
-                }
+                if(!url.startsWith('http')) { url = 'http://' + url; }
                 linkBtn.href = url;
                 linkBtn.style.display = 'inline-block';
             } else {
                 linkBtn.style.display = 'none';
             }
-
             document.getElementById('info-sidebar').classList.add('open');
+            closeRegionMenu(); // 정보창 열 때 드롭다운 메뉴는 숨김
         }
 
         function closeInfoSidebar() {
