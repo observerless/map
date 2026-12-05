@@ -219,24 +219,24 @@
         var map = L.map('map-area', { zoomControl: false }).setView([36.35, 127.8], 6);
         L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
-        var cartoLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-            subdomains: 'abcd',
-            maxZoom: 20,
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank">CARTO</a>'
-        });
         var osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors'
         });
-        cartoLayer.addTo(map);
+        var hotLayer = L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
+            subdomains: 'abc',
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors, Tiles: <a href="https://www.hotosm.org/" target="_blank">HOT</a>'
+        });
+        osmLayer.addTo(map);
 
-        // CartoDB 타일이 막힐 경우 OpenStreetMap 기본 타일로 자동 전환
+        // 기본 타일이 막힐 경우 OSM HOT 타일로 자동 전환
         var tileFallbackUsed = false;
-        cartoLayer.on('tileerror', function () {
+        osmLayer.on('tileerror', function () {
             if (tileFallbackUsed) return;
             tileFallbackUsed = true;
-            map.removeLayer(cartoLayer);
-            osmLayer.addTo(map);
+            map.removeLayer(osmLayer);
+            hotLayer.addTo(map);
         });
 
         var allLibraryData = [];
@@ -278,6 +278,20 @@
         var favLibs = JSON.parse(localStorage.getItem('favLibs') || '[]');
         var currentLib = null;
 
+        // 주소 문자열이 '서울특별시영등포구'처럼 붙어 있는 경우 분리
+        var SIDO_LIST = ['서울특별시', '부산광역시', '대구광역시', '인천광역시', '광주광역시', '대전광역시', '울산광역시', '세종특별자치시', '경기도', '강원특별자치도', '강원도', '충청북도', '충청남도', '전라북도', '전북특별자치도', '전라남도', '경상북도', '경상남도', '제주특별자치도'];
+        function splitAddress(addr) {
+            var parts = (addr || '').trim().split(/\s+/).filter(function (p) { return p !== ''; });
+            var first = parts[0] || '';
+            for (var i = 0; i < SIDO_LIST.length; i++) {
+                var s = SIDO_LIST[i];
+                if (first.indexOf(s) === 0 && first.length > s.length) {
+                    return [s, first.slice(s.length)].concat(parts.slice(1));
+                }
+            }
+            return parts;
+        }
+
         window.onload = function () {
             Papa.parse('data.csv', {
                 download: true,
@@ -288,7 +302,7 @@
 
                     allLibraryData.forEach(function (row) {
                         var addr = row['소재지도로명주소'] || row['소재지지번주소'] || "";
-                        var parts = addr.split(/\s+/).filter(function (p) { return p.trim() !== ''; });
+                        var parts = splitAddress(addr);
                         var depth1 = parts[0] || '';
                         var depth2 = parts[1] || '';
 
